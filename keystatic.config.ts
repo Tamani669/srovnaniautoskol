@@ -44,6 +44,15 @@ export default config({
       label: 'Menu a hlavička',
       path: 'src/content/navigation',
       schema: {
+        siteTitle: fields.text({
+          label: 'Název webu (nad menu)',
+          defaultValue: 'Srovnání autoškol',
+        }),
+        logo: fields.image({
+          label: 'Logo / obrázek v hlavičce',
+          directory: 'src/assets/images/header',
+          publicPath: '../../assets/images/header/',
+        }),
         items: fields.array(
           fields.object({
             label: fields.text({ label: 'Název položky' }),
@@ -55,8 +64,6 @@ export default config({
           }
         ),
       },
-    }),
-  },
   collections: {
     autoskoly: collection({
       label: 'Autoškoly (katalog)',
