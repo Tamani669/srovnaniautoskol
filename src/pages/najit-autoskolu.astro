@@ -22,6 +22,24 @@ function readSimpleYaml(filePath: string): Record<string, string> {
   return result;
 }
 
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function getDistrictSortKey(district: string): [number, string] {
+  const match = district.match(/(\d+)/);
+  const num = match ? parseInt(match[1], 10) : 999;
+  return [num, district.toLowerCase()];
+}
+
+function sanitizeHttpUrl(url: string): string {
+  const trimmed = (url || '').trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : '';
+}
+
 const contentDir = path.join(process.cwd(), 'src', 'content');
 
 let siteTitle = 'Srovnání autoškol';
@@ -31,37 +49,67 @@ if (fs.existsSync(navPath)) {
   const navText = fs.readFileSync(navPath, 'utf-8');
   const titleMatch = navText.match(/^siteTitle:\s*(.+)$/m);
   if (titleMatch) siteTitle = titleMatch[1].trim().replace(/^['"]|['"]$/g, '');
-  const itemMatches = navText.matchAll(/-\s*label:\s*([^\n]+)\n\s*href:\s*([^\n]+)/g);
-  for (const m of itemMatches) {
-    navItems.push({
-      label: m[1].trim().replace(/^['"]|['"]$/g, ''),
-      href: m[2].trim().replace(/^['"]|['"]$/g, ''),
-    });
+
+  const navBlockMatch = navText.match(/^items:\s*\n([\s\S]*?)(?=^\S|\Z)/m);
+  const navSource = navBlockMatch ? navBlockMatch[1] : navText;
+  const itemBlocks = navSource.split(/\n(?=\s*-\s*label:)/);
+  for (const block of itemBlocks) {
+    const labelMatch = block.match(/-\s*label:\s*(.+)/);
+    const hrefMatch = block.match(/\bhref:\s*(.+)/);
+    if (labelMatch && hrefMatch) {
+      navItems.push({
+        label: labelMatch[1].trim().replace(/^['"]|['"]$/g, ''),
+        href: hrefMatch[1].trim().replace(/^['"]|['"]$/g, ''),
+      });
+    }
   }
 }
 
 const autoskolyDir = path.join(contentDir, 'autoskoly');
-const autoskoly: Record<string, string>[] = [];
+type AutoskolaItem = Record<string, string> & {
+  priceNum: number | null;
+  safeWeb: string;
+  searchKey: string;
+};
+
+const autoskoly: AutoskolaItem[] = [];
 if (fs.existsSync(autoskolyDir)) {
   const files = fs.readdirSync(autoskolyDir).filter((f) => f.endsWith('.yaml'));
   for (const file of files) {
-    autoskoly.push(readSimpleYaml(path.join(autoskolyDir, file)));
+    const raw = readSimpleYaml(path.join(autoskolyDir, file));
+    const digits = (raw.cenaB || '').replace(/\D/g, '');
+    const parsedPrice = digits ? parseInt(digits, 10) : NaN;
+    const priceNum = !Number.isNaN(parsedPrice) && parsedPrice > 0 ? parsedPrice : null;
+    const safeWeb = sanitizeHttpUrl(raw.web || '');
+    const searchKey = normalizeText(
+      `${raw.nazev || ''} ${raw.mestskaCast || ''} ${raw.adresa || ''}`
+    );
+
+    autoskoly.push({
+      ...raw,
+      priceNum,
+      safeWeb,
+      searchKey,
+    });
   }
 }
 
 autoskoly.sort((a, b) => {
-  const numA = parseInt((a.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
-  const numB = parseInt((b.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
+  const [numA, textA] = getDistrictSortKey(a.mestskaCast || '');
+  const [numB, textB] = getDistrictSortKey(b.mestskaCast || '');
   if (numA !== numB) return numA - numB;
+  const distCmp = textA.localeCompare(textB, 'cs');
+  if (distCmp !== 0) return distCmp;
   return (a.nazev || '').localeCompare(b.nazev || '', 'cs');
 });
 
 const districts = Array.from(
   new Set(autoskoly.map((s) => (s.mestskaCast || '').trim()).filter(Boolean))
 ).sort((a, b) => {
-  const numA = parseInt(a.replace(/\D/g, ''), 10) || 99;
-  const numB = parseInt(b.replace(/\D/g, ''), 10) || 99;
-  return numA - numB;
+  const [numA, textA] = getDistrictSortKey(a);
+  const [numB, textB] = getDistrictSortKey(b);
+  if (numA !== numB) return numA - numB;
+  return textA.localeCompare(textB, 'cs');
 });
 
 const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
@@ -74,11 +122,24 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
         <a href="/" class="site-title">{siteTitle}</a>
       </div>
       {navItems.length > 0 && (
-        <nav class="main-nav">
-          {navItems.map((item) => (
-            <a href={item.href}>{item.label}</a>
-          ))}
-        </nav>
+        <>
+          <!-- Menu pro počítač -->
+          <nav class="main-nav desktop-nav">
+            {navItems.map((item) => (
+              <a href={item.href}>{item.label}</a>
+            ))}
+          </nav>
+
+          <!-- Rozbalovací menu pro mobil -->
+          <details class="mobile-menu">
+            <summary class="mobile-menu-btn">☰ Menu</summary>
+            <nav class="mobile-nav-list">
+              {navItems.map((item) => (
+                <a href={item.href}>{item.label}</a>
+              ))}
+            </nav>
+          </details>
+        </>
       )}
     </header>
 
@@ -99,27 +160,31 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
         <datalist id="districtsList">
           {districts.map((d) => <option value={d} />)}
         </datalist>
-        <button type="button" id="showAllBtn" class="secondary-btn">Zobrazit vše ({autoskoly.length})</button>
+        <button type="button" id="showAllBtn" class="secondary-btn">
+          Zobrazit vše ({autoskoly.length})
+        </button>
       </div>
       <p class="search-hint" id="resultsHint">Zadejte městskou část pro zobrazení autoškol.</p>
     </section>
 
     <section class="catalog-grid is-hidden" id="catalogGrid">
       {autoskoly.map((skola) => (
-        <article
-          class="school-card"
-          data-search={`${skola.nazev || ''} ${skola.mestskaCast || ''} ${skola.adresa || ''}`.toLowerCase()}
-        >
+        <article class="school-card" data-search={skola.searchKey}>
           <div class="card-top">
             <span class="district">{skola.mestskaCast}</span>
-            {skola.cenaB && <span class="price">{formatKc(parseInt(skola.cenaB, 10))}</span>}
+            {skola.priceNum !== null && <span class="price">{formatKc(skola.priceNum)}</span>}
           </div>
           <h2>{skola.nazev}</h2>
-          <p class="address">{skola.adresa}</p>
+          {skola.adresa && <p class="address">{skola.adresa}</p>}
           <div class="card-meta">
             {skola.splatky === 'Ano' && <span class="badge">Možnost splátek</span>}
-            {skola.web && (
-              <a href={skola.web} target="_blank" rel="noopener noreferrer" class="web-link">
+            {skola.safeWeb && (
+              <a
+                href={skola.safeWeb}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="web-link"
+              >
                 Web školy →
               </a>
             )}
@@ -136,8 +201,23 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
     const showAllBtn = document.getElementById('showAllBtn') as HTMLButtonElement | null;
     const cards = Array.from(document.querySelectorAll<HTMLElement>('.school-card'));
 
+    function normalizeClient(value: string): string {
+      return value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    }
+
+    function formatCount(count: number): string {
+      if (count === 1) return '1 autoškola';
+      if (count >= 2 && count <= 4) return `${count} autoškoly`;
+      return `${count} autoškol`;
+    }
+
     function updateFilter(showAll = false) {
-      const q = (input?.value || '').trim().toLowerCase();
+      const rawQuery = (input?.value || '').trim();
+      const q = normalizeClient(rawQuery);
+
       if (!q && !showAll) {
         grid?.classList.add('is-hidden');
         if (hint) hint.textContent = 'Zadejte městskou část pro zobrazení autoškol.';
@@ -155,8 +235,8 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
       grid?.classList.remove('is-hidden');
       if (hint) {
         hint.textContent = showAll
-          ? `Zobrazeno všech ${visibleCount} autoškol.`
-          : `Nalezeno ${visibleCount} autoškol pro „${input?.value.trim()}“.`;
+          ? `Zobrazeno všech ${formatCount(visibleCount)}.`
+          : `Nalezeno ${formatCount(visibleCount)} pro „${rawQuery}“.`;
       }
     }
 
@@ -168,30 +248,194 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
   </script>
 
   <style>
-    .page-wrapper { max-width: 1280px; margin: 0 auto; padding: 0 24px 56px; font-family: system-ui, -apple-system, sans-serif; color: #1f2937; }
-    .site-header { border-bottom: 1px solid #e5e7eb; margin-bottom: 40px; padding-top: 24px; }
-    .brand-bar { text-align: left; margin-bottom: 14px; }
-    .site-title { font-size: 1.9rem; font-weight: 800; color: #111827; text-decoration: none; }
-    .main-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; flex-wrap: nowrap; }
-    .main-nav a { color: #374151; text-decoration: none; font-weight: 500; font-size: 0.92rem; white-space: nowrap; }
-    .page-head h1 { font-size: 2.1rem; margin: 0 0 8px; color: #111827; }
-    .page-head p { margin: 0 0 24px; color: #4b5563; }
-    .search-section { margin-bottom: 28px; }
-    .search-row { display: flex; gap: 12px; flex-wrap: wrap; }
-    .search-row input { flex: 1 1 360px; padding: 14px 16px; font-size: 1rem; border: 1px solid #d1d5db; border-radius: 10px; }
-    .secondary-btn { padding: 14px 18px; font-size: 0.95rem; font-weight: 600; border: 1px solid #d1d5db; background: #fff; color: #111827; border-radius: 10px; cursor: pointer; }
-    .search-hint { margin: 10px 0 0; font-size: 0.92rem; color: #4b5563; }
-    .catalog-grid.is-hidden { display: none; }
-    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
-    .school-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
-    .card-top { display: flex; justify-content: space-between; font-size: 0.85rem; }
-    .district { color: #2563eb; font-weight: 600; }
-    .price { font-weight: 700; }
-    .school-card h2 { font-size: 1.15rem; margin: 0; }
-    .address { font-size: 0.9rem; color: #4b5563; margin: 0; }
-    .card-meta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
-    .badge { font-size: 0.78rem; background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 999px; }
-    .web-link { font-size: 0.88rem; color: #2563eb; text-decoration: none; font-weight: 500; }
-    @media (max-width: 780px) { .main-nav { flex-wrap: wrap; justify-content: flex-start; } }
+    .page-wrapper {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 56px;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #1f2937;
+    }
+    .site-header {
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 40px;
+      padding-top: 24px;
+    }
+    .brand-bar {
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    .site-title {
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #111827;
+      text-decoration: none;
+    }
+    .main-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      flex-wrap: nowrap;
+    }
+    .main-nav a {
+      color: #374151;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+    .main-nav a:hover {
+      color: #1e40af;
+    }
+    .mobile-menu {
+      display: none;
+      margin-bottom: 14px;
+    }
+    .mobile-menu-btn {
+      list-style: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #ffffff;
+      padding: 8px 14px;
+      background: #1e40af;
+      border-radius: 8px;
+      user-select: none;
+    }
+    .mobile-menu-btn::-webkit-details-marker {
+      display: none;
+    }
+    .mobile-nav-list {
+      display: flex;
+      flex-direction: column;
+      margin-top: 8px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .mobile-nav-list a {
+      padding: 12px 16px;
+      color: #374151;
+      text-decoration: none;
+      font-weight: 500;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .mobile-nav-list a:last-child {
+      border-bottom: none;
+    }
+    .mobile-nav-list a:hover {
+      background: #f9fafb;
+      color: #1e40af;
+    }
+    .page-head h1 {
+      font-size: 2.1rem;
+      margin: 0 0 8px;
+      color: #111827;
+    }
+    .page-head p {
+      margin: 0 0 24px;
+      color: #4b5563;
+    }
+    .search-section {
+      margin-bottom: 28px;
+    }
+    .search-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .search-row input {
+      flex: 1 1 360px;
+      padding: 14px 16px;
+      font-size: 1rem;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+    }
+    .secondary-btn {
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .search-hint {
+      margin: 10px 0 0;
+      font-size: 0.92rem;
+      color: #4b5563;
+    }
+    .catalog-grid.is-hidden {
+      display: none;
+    }
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .school-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 18px;
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+    }
+    .district {
+      color: #2563eb;
+      font-weight: 600;
+    }
+    .price {
+      font-weight: 700;
+    }
+    .school-card h2 {
+      font-size: 1.15rem;
+      margin: 0;
+    }
+    .address {
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin: 0;
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: auto;
+      padding-top: 8px;
+    }
+    .badge {
+      font-size: 0.78rem;
+      background: #dbeafe;
+      color: #1e40af;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .web-link {
+      font-size: 0.88rem;
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    @media (max-width: 780px) {
+      .desktop-nav {
+        display: none;
+      }
+      .mobile-menu {
+        display: block;
+      }
+    }
   </style>
 </Layout>
