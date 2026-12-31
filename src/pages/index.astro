@@ -5,7 +5,6 @@ import Layout from '../layouts/Layout.astro';
 
 export const prerender = true;
 
-// Načtení jednoduchých hodnot z YAML souborů (homepage a navigation)
 function readSimpleYaml(filePath: string): Record<string, string> {
   if (!fs.existsSync(filePath)) return {};
   const content = fs.readFileSync(filePath, 'utf-8');
@@ -26,7 +25,6 @@ function readSimpleYaml(filePath: string): Record<string, string> {
 const contentDir = path.join(process.cwd(), 'src', 'content');
 const homepage = readSimpleYaml(path.join(contentDir, 'homepage.yaml'));
 
-// Načtení navigace (včetně položek menu)
 let siteTitle = 'Srovnání autoškol';
 let navItems: { label: string; href: string }[] = [];
 const navPath = path.join(contentDir, 'navigation.yaml');
@@ -45,7 +43,6 @@ if (fs.existsSync(navPath)) {
   }
 }
 
-// Načtení všech 92 autoškol z src/content/autoskoly/
 const autoskolyDir = path.join(contentDir, 'autoskoly');
 const autoskoly: Record<string, string>[] = [];
 if (fs.existsSync(autoskolyDir)) {
@@ -55,7 +52,6 @@ if (fs.existsSync(autoskolyDir)) {
   }
 }
 
-// Seřazení podle městské části a názvu
 autoskoly.sort((a, b) => {
   const numA = parseInt((a.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
   const numB = parseInt((b.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
@@ -63,7 +59,14 @@ autoskoly.sort((a, b) => {
   return (a.nazev || '').localeCompare(b.nazev || '', 'cs');
 });
 
-// Statistiky pro sk. B
+const districts = Array.from(
+  new Set(autoskoly.map((s) => (s.mestskaCast || '').trim()).filter(Boolean))
+).sort((a, b) => {
+  const numA = parseInt(a.replace(/\D/g, ''), 10) || 99;
+  const numB = parseInt(b.replace(/\D/g, ''), 10) || 99;
+  return numA - numB;
+});
+
 const ceny = autoskoly
   .map((a) => parseInt(a.cenaB || '', 10))
   .filter((n) => !Number.isNaN(n) && n > 0);
@@ -77,7 +80,6 @@ const showStats = homepage.showStats !== 'false';
 
 <Layout title={siteTitle}>
   <div class="page-wrapper">
-    <!-- HLAVIČKA S NÁZVEM NAD MENU -->
     <header class="site-header">
       <div class="brand-bar">
         <a href="/" class="site-title">{siteTitle}</a>
@@ -91,13 +93,11 @@ const showStats = homepage.showStats !== 'false';
       )}
     </header>
 
-    <!-- HERO SEKCE (NADPIS + PODNADPIS POD MENU) -->
     <section class="hero">
       <h1>{homepage.heroTitle || 'Srovnání autoškol v Praze 1–22'}</h1>
       {homepage.heroSubtitle && <p class="subtitle">{homepage.heroSubtitle}</p>}
     </section>
 
-    <!-- STATISTIKY -->
     {showStats && (
       <section class="stats">
         <div class="stat-card">
@@ -119,17 +119,27 @@ const showStats = homepage.showStats !== 'false';
       </section>
     )}
 
-    <!-- VYHLEDÁVÁNÍ -->
     <section class="search-section">
-      <input
-        type="search"
-        id="searchInput"
-        placeholder="Hledat podle názvu autoškoly nebo městské části (např. Praha 4)..."
-      />
+      <label for="searchInput" class="search-label">Vyhledejte městskou část nebo název autoškoly</label>
+      <div class="search-row">
+        <input
+          type="search"
+          id="searchInput"
+          list="districtsList"
+          placeholder="Např. Praha 4, Karlín, Smíchov..."
+          autocomplete="off"
+        />
+        <datalist id="districtsList">
+          {districts.map((d) => <option value={d} />)}
+        </datalist>
+        <button type="button" id="showAllBtn" class="secondary-btn">Zobrazit vše ({autoskoly.length})</button>
+      </div>
+      <p class="search-hint" id="resultsHint">
+        Zadejte městskou část pro zobrazení autoškol.
+      </p>
     </section>
 
-    <!-- PŘEHLED AUTOŠKOL -->
-    <section class="catalog-grid" id="catalogGrid">
+    <section class="catalog-grid is-hidden" id="catalogGrid">
       {autoskoly.map((skola) => (
         <article
           class="school-card"
@@ -156,35 +166,61 @@ const showStats = homepage.showStats !== 'false';
 
   <script>
     const input = document.getElementById('searchInput') as HTMLInputElement | null;
-    const cards = document.querySelectorAll<HTMLElement>('.school-card');
-    input?.addEventListener('input', () => {
-      const q = input.value.trim().toLowerCase();
+    const grid = document.getElementById('catalogGrid') as HTMLElement | null;
+    const hint = document.getElementById('resultsHint') as HTMLElement | null;
+    const showAllBtn = document.getElementById('showAllBtn') as HTMLButtonElement | null;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.school-card'));
+
+    function updateFilter(showAll = false) {
+      const q = (input?.value || '').trim().toLowerCase();
+      if (!q && !showAll) {
+        grid?.classList.add('is-hidden');
+        if (hint) hint.textContent = 'Zadejte městskou část pro zobrazení autoškol.';
+        return;
+      }
+
+      let visibleCount = 0;
       cards.forEach((card) => {
         const hay = card.dataset.search || '';
-        card.style.display = hay.includes(q) ? '' : 'none';
+        const match = showAll || hay.includes(q);
+        card.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
       });
+
+      grid?.classList.remove('is-hidden');
+      if (hint) {
+        hint.textContent = showAll
+          ? `Zobrazeno všech ${visibleCount} autoškol.`
+          : `Nalezeno ${visibleCount} autoškol pro „${input?.value.trim()}“.`;
+      }
+    }
+
+    input?.addEventListener('input', () => updateFilter(false));
+    showAllBtn?.addEventListener('click', () => {
+      if (input) input.value = '';
+      updateFilter(true);
     });
   </script>
 
   <style>
     .page-wrapper {
-      max-width: 1120px;
+      max-width: 1180px;
       margin: 0 auto;
-      padding: 0 20px 60px;
+      padding: 0 24px 64px;
       font-family: system-ui, -apple-system, sans-serif;
       color: #1f2937;
     }
     .site-header {
       border-bottom: 1px solid #e5e7eb;
-      margin-bottom: 32px;
-      padding-top: 20px;
+      margin-bottom: 36px;
+      padding-top: 24px;
     }
     .brand-bar {
-      text-align: center;
-      margin-bottom: 16px;
+      text-align: left;
+      margin-bottom: 14px;
     }
     .site-title {
-      font-size: 1.85rem;
+      font-size: 1.9rem;
       font-weight: 800;
       color: #111827;
       text-decoration: none;
@@ -192,27 +228,29 @@ const showStats = homepage.showStats !== 'false';
     }
     .main-nav {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 20px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
       padding-bottom: 16px;
+      overflow-x: auto;
     }
     .main-nav a {
       color: #374151;
       text-decoration: none;
       font-weight: 500;
       font-size: 0.95rem;
+      white-space: nowrap;
     }
     .main-nav a:hover {
       color: #2563eb;
     }
     .hero {
-      text-align: center;
-      max-width: 720px;
-      margin: 0 auto 32px;
+      text-align: left;
+      max-width: 780px;
+      margin: 0 0 32px;
     }
     .hero h1 {
-      font-size: 2rem;
+      font-size: 2.1rem;
       margin: 0 0 12px;
       color: #111827;
     }
@@ -226,13 +264,13 @@ const showStats = homepage.showStats !== 'false';
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 16px;
-      margin-bottom: 28px;
+      margin-bottom: 32px;
     }
     .stat-card {
       background: #f3f4f6;
       border-radius: 10px;
       padding: 18px;
-      text-align: center;
+      text-align: left;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -247,15 +285,48 @@ const showStats = homepage.showStats !== 'false';
       color: #6b7280;
     }
     .search-section {
-      margin-bottom: 24px;
+      margin-bottom: 28px;
     }
-    .search-section input {
-      width: 100%;
+    .search-label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #111827;
+    }
+    .search-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .search-row input {
+      flex: 1 1 360px;
       box-sizing: border-box;
       padding: 14px 16px;
       font-size: 1rem;
       border: 1px solid #d1d5db;
       border-radius: 8px;
+    }
+    .secondary-btn {
+      padding: 14px 18px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .secondary-btn:hover {
+      background: #f9fafb;
+    }
+    .search-hint {
+      margin: 10px 0 0;
+      font-size: 0.92rem;
+      color: #4b5563;
+    }
+    .catalog-grid.is-hidden {
+      display: none;
     }
     .catalog-grid {
       display: grid;
