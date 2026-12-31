@@ -84,7 +84,10 @@ if (fs.existsSync(autoskolyDir)) {
     );
 
     autoskoly.push({
-      ...raw,
+      nazev: raw.nazev,
+      mestskaCast: raw.mestskaCast,
+      adresa: raw.adresa,
+      splatky: raw.splatky,
       priceNum,
       safeWeb,
       searchKey,
@@ -121,14 +124,12 @@ const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
       </div>
       {navItems.length > 0 && (
         <>
-          <!-- Menu pro počítač -->
           <nav class="main-nav desktop-nav">
             {navItems.map((item) => (
               <a href={item.href}>{item.label}</a>
             ))}
           </nav>
 
-          <!-- Rozbalovací menu pro mobil -->
           <details class="mobile-menu">
             <summary class="mobile-menu-btn">☰ Menu</summary>
             <nav class="mobile-nav-list">
