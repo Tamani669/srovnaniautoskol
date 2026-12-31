@@ -66,9 +66,6 @@ const subtitle =
   rawSubtitle.length > 5 && rawSubtitle !== '>' && rawSubtitle !== '|-' && rawSubtitle !== '>-'
     ? rawSubtitle
     : 'Projekt Srovnání autoškol vznikl pro rychlejší výběr autoškoly ve vašem okolí, bez nutnosti proklikávat neaktivní weby, zastaralé ceníky a školy s hodnocením pod tři hvězdy.';
-
-const findNav = navItems.find((item) => item.label.toLowerCase().includes('najít'));
-const findHref = findNav?.href || '/najit-autoskolu';
 ---
 
 <Layout title={siteTitle}>
@@ -89,8 +86,11 @@ const findHref = findNav?.href || '/najit-autoskolu';
     <section class="hero">
       <h1>{homepage.heroTitle || 'Srovnání autoškol v Praze 1–22'}</h1>
       <p class="subtitle">{subtitle}</p>
-      <div class="hero-actions">
-        <a href={findHref} class="primary-btn">Najít autoškolu</a>
+      <div class="extra-text">
+        <p>
+          Sem si můžeš doplnit další text o tom, jak přehled funguje, na co si dát pozor při výběru
+          kurzu nebo proč se zaměřujeme jen na ověřené školy.
+        </p>
       </div>
     </section>
 
@@ -164,7 +164,6 @@ const findHref = findNav?.href || '/najit-autoskolu';
     }
     .hero {
       text-align: left;
-      max-width: 820px;
       padding: 16px 0 48px;
       margin-bottom: 36px;
       border-bottom: 1px solid #e5e7eb;
@@ -176,22 +175,23 @@ const findHref = findNav?.href || '/najit-autoskolu';
       color: #111827;
     }
     .subtitle {
+      max-width: 820px;
       font-size: 1.15rem;
       line-height: 1.65;
       color: #374151;
-      margin: 0 0 26px;
+      margin: 0 0 20px;
     }
-    .primary-btn {
-      display: inline-block;
-      background: #111827;
-      color: #fff;
-      text-decoration: none;
-      font-weight: 600;
-      padding: 13px 22px;
-      border-radius: 10px;
+    .extra-text {
+      max-width: 820px;
+      font-size: 1.02rem;
+      line-height: 1.7;
+      color: #4b5563;
     }
-    .primary-btn:hover {
-      background: #2563eb;
+    .extra-text p {
+      margin: 0 0 14px;
+    }
+    .extra-text p:last-child {
+      margin-bottom: 0;
     }
     .stats {
       display: grid;
