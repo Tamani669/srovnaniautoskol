@@ -102,8 +102,8 @@ const subtitle =
       <p class="subtitle">{subtitle}</p>
       <div class="extra-text">
         <p>
-         Mým cílem je vytvořit místo, které žákům umožní snadnou orientaci v nabídce autoškol a
-         poskytne autoškolám prostor pro prezentaci a otevřené diskuze vlastních zkušeností.
+          Mým cílem je vytvořit místo, které žákům umožní snadnou orientaci v nabídce autoškol a
+          poskytne autoškolám prostor pro prezentaci a otevřené diskuze vlastních zkušeností.
         </p>
       </div>
     </section>
@@ -145,9 +145,9 @@ const subtitle =
     }
     .site-header {
       border-bottom: 1px solid #e5e7eb;
-      margin-bottom: 48px;
+      margin-bottom: 56px;
       padding-top: 64px;
-      padding-bottom: 16px;
+      padding-bottom: 12px;
     }
     .brand-bar {
       text-align: left;
@@ -161,13 +161,9 @@ const subtitle =
       color: #111827;
       text-decoration: none;
     }
-    .site-header a.site-title {
-      display: inline-block;
-      font-size: 2.5rem;
-      font-weight: 800;
-      line-height: 1.1;
+    .site-header a.site-title:hover,
+    .site-header a.site-title:visited {
       color: #111827;
-      text-decoration: none;
     }
     .site-location {
       display: block;
@@ -185,10 +181,23 @@ const subtitle =
       justify-content: space-between;
       align-items: center;
       gap: 16px;
-      padding: 12px 20px;
-      background: #1e40af;
-      border-radius: 10px;
+      padding-top: 10px;
+      padding-bottom: 24px;
       flex-wrap: nowrap;
+    }
+    .main-nav a {
+      color: #374151;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+    .main-nav a:hover {
+      color: #111827;
+    }
+    .mobile-menu {
+      display: none;
+      margin-bottom: 12px;
     }
     .mobile-menu-btn {
       list-style: none;
@@ -198,9 +207,9 @@ const subtitle =
       gap: 8px;
       font-weight: 600;
       font-size: 0.95rem;
-      color: #ffffff;
+      color: #111827;
       padding: 8px 14px;
-      background: #1e40af;
+      background: #f3f4f6;
       border-radius: 8px;
       user-select: none;
     }
@@ -228,7 +237,7 @@ const subtitle =
     }
     .mobile-nav-list a:hover {
       background: #f9fafb;
-      color: #000080;
+      color: #111827;
     }
     .hero {
       text-align: left;
@@ -301,7 +310,7 @@ const subtitle =
       }
       .site-location {
         margin-left: 1.2rem;
-        font-size: 1.6rem;
+        font-size: 1.05rem;
       }
       .hero h1 {
         font-size: 1.65rem;
