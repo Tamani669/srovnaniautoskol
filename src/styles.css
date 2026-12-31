@@ -1,10 +1,14 @@
 html {
-  max-width: 70ch;
-  padding: 3rem 1rem;
-  margin: auto;
-  line-height: 1.75;
-  font-size: 1.25rem;
-  font-family: sans-serif;
+  line-height: 1.6;
+  font-size: 1rem;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  color: #1d1d1d;
+  background: #ffffff;
 }
 
 h1,
@@ -13,7 +17,7 @@ h3,
 h4,
 h5,
 h6 {
-  margin: 1rem 0 1rem;
+  margin: 1rem 0;
 }
 
 p,
