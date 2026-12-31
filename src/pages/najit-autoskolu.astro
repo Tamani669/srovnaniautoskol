@@ -1,0 +1,197 @@
+---
+import fs from 'node:fs';
+import path from 'node:path';
+import Layout from '../layouts/Layout.astro';
+
+export const prerender = true;
+
+function readSimpleYaml(filePath: string): Record<string, string> {
+  if (!fs.existsSync(filePath)) return {};
+  const content = fs.readFileSync(filePath, 'utf-8');
+  const result: Record<string, string> = {};
+  for (const line of content.split(/\r?\n/)) {
+    const match = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+    if (match) {
+      let val = match[2].trim();
+      if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
+        val = val.slice(1, -1).replace(/''/g, "'");
+      }
+      result[match[1]] = val;
+    }
+  }
+  return result;
+}
+
+const contentDir = path.join(process.cwd(), 'src', 'content');
+
+let siteTitle = 'Srovnání autoškol';
+let navItems: { label: string; href: string }[] = [];
+const navPath = path.join(contentDir, 'navigation.yaml');
+if (fs.existsSync(navPath)) {
+  const navText = fs.readFileSync(navPath, 'utf-8');
+  const titleMatch = navText.match(/^siteTitle:\s*(.+)$/m);
+  if (titleMatch) siteTitle = titleMatch[1].trim().replace(/^['"]|['"]$/g, '');
+  const itemMatches = navText.matchAll(/-\s*label:\s*([^\n]+)\n\s*href:\s*([^\n]+)/g);
+  for (const m of itemMatches) {
+    navItems.push({
+      label: m[1].trim().replace(/^['"]|['"]$/g, ''),
+      href: m[2].trim().replace(/^['"]|['"]$/g, ''),
+    });
+  }
+}
+
+const autoskolyDir = path.join(contentDir, 'autoskoly');
+const autoskoly: Record<string, string>[] = [];
+if (fs.existsSync(autoskolyDir)) {
+  const files = fs.readdirSync(autoskolyDir).filter((f) => f.endsWith('.yaml'));
+  for (const file of files) {
+    autoskoly.push(readSimpleYaml(path.join(autoskolyDir, file)));
+  }
+}
+
+autoskoly.sort((a, b) => {
+  const numA = parseInt((a.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
+  const numB = parseInt((b.mestskaCast || '').replace(/\D/g, ''), 10) || 99;
+  if (numA !== numB) return numA - numB;
+  return (a.nazev || '').localeCompare(b.nazev || '', 'cs');
+});
+
+const districts = Array.from(
+  new Set(autoskoly.map((s) => (s.mestskaCast || '').trim()).filter(Boolean))
+).sort((a, b) => {
+  const numA = parseInt(a.replace(/\D/g, ''), 10) || 99;
+  const numB = parseInt(b.replace(/\D/g, ''), 10) || 99;
+  return numA - numB;
+});
+
+const formatKc = (n: number) => `${n.toLocaleString('cs-CZ')} Kč`;
+---
+
+<Layout title={`Najít autoškolu · ${siteTitle}`}>
+  <div class="page-wrapper">
+    <header class="site-header">
+      <div class="brand-bar">
+        <a href="/" class="site-title">{siteTitle}</a>
+      </div>
+      {navItems.length > 0 && (
+        <nav class="main-nav">
+          {navItems.map((item) => (
+            <a href={item.href}>{item.label}</a>
+          ))}
+        </nav>
+      )}
+    </header>
+
+    <section class="page-head">
+      <h1>Najít autoškolu</h1>
+      <p>Vyberte městskou část nebo zadejte název autoškoly.</p>
+    </section>
+
+    <section class="search-section">
+      <div class="search-row">
+        <input
+          type="search"
+          id="searchInput"
+          list="districtsList"
+          placeholder="Např. Praha 4, Karlín, Smíchov..."
+          autocomplete="off"
+        />
+        <datalist id="districtsList">
+          {districts.map((d) => <option value={d} />)}
+        </datalist>
+        <button type="button" id="showAllBtn" class="secondary-btn">Zobrazit vše ({autoskoly.length})</button>
+      </div>
+      <p class="search-hint" id="resultsHint">Zadejte městskou část pro zobrazení autoškol.</p>
+    </section>
+
+    <section class="catalog-grid is-hidden" id="catalogGrid">
+      {autoskoly.map((skola) => (
+        <article
+          class="school-card"
+          data-search={`${skola.nazev || ''} ${skola.mestskaCast || ''} ${skola.adresa || ''}`.toLowerCase()}
+        >
+          <div class="card-top">
+            <span class="district">{skola.mestskaCast}</span>
+            {skola.cenaB && <span class="price">{formatKc(parseInt(skola.cenaB, 10))}</span>}
+          </div>
+          <h2>{skola.nazev}</h2>
+          <p class="address">{skola.adresa}</p>
+          <div class="card-meta">
+            {skola.splatky === 'Ano' && <span class="badge">Možnost splátek</span>}
+            {skola.web && (
+              <a href={skola.web} target="_blank" rel="noopener noreferrer" class="web-link">
+                Web školy →
+              </a>
+            )}
+          </div>
+        </article>
+      ))}
+    </section>
+  </div>
+
+  <script>
+    const input = document.getElementById('searchInput') as HTMLInputElement | null;
+    const grid = document.getElementById('catalogGrid') as HTMLElement | null;
+    const hint = document.getElementById('resultsHint') as HTMLElement | null;
+    const showAllBtn = document.getElementById('showAllBtn') as HTMLButtonElement | null;
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('.school-card'));
+
+    function updateFilter(showAll = false) {
+      const q = (input?.value || '').trim().toLowerCase();
+      if (!q && !showAll) {
+        grid?.classList.add('is-hidden');
+        if (hint) hint.textContent = 'Zadejte městskou část pro zobrazení autoškol.';
+        return;
+      }
+
+      let visibleCount = 0;
+      cards.forEach((card) => {
+        const hay = card.dataset.search || '';
+        const match = showAll || hay.includes(q);
+        card.style.display = match ? '' : 'none';
+        if (match) visibleCount++;
+      });
+
+      grid?.classList.remove('is-hidden');
+      if (hint) {
+        hint.textContent = showAll
+          ? `Zobrazeno všech ${visibleCount} autoškol.`
+          : `Nalezeno ${visibleCount} autoškol pro „${input?.value.trim()}“.`;
+      }
+    }
+
+    input?.addEventListener('input', () => updateFilter(false));
+    showAllBtn?.addEventListener('click', () => {
+      if (input) input.value = '';
+      updateFilter(true);
+    });
+  </script>
+
+  <style>
+    .page-wrapper { max-width: 1280px; margin: 0 auto; padding: 0 24px 56px; font-family: system-ui, -apple-system, sans-serif; color: #1f2937; }
+    .site-header { border-bottom: 1px solid #e5e7eb; margin-bottom: 40px; padding-top: 24px; }
+    .brand-bar { text-align: left; margin-bottom: 14px; }
+    .site-title { font-size: 1.9rem; font-weight: 800; color: #111827; text-decoration: none; }
+    .main-nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 16px; flex-wrap: nowrap; }
+    .main-nav a { color: #374151; text-decoration: none; font-weight: 500; font-size: 0.92rem; white-space: nowrap; }
+    .page-head h1 { font-size: 2.1rem; margin: 0 0 8px; color: #111827; }
+    .page-head p { margin: 0 0 24px; color: #4b5563; }
+    .search-section { margin-bottom: 28px; }
+    .search-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .search-row input { flex: 1 1 360px; padding: 14px 16px; font-size: 1rem; border: 1px solid #d1d5db; border-radius: 10px; }
+    .secondary-btn { padding: 14px 18px; font-size: 0.95rem; font-weight: 600; border: 1px solid #d1d5db; background: #fff; color: #111827; border-radius: 10px; cursor: pointer; }
+    .search-hint { margin: 10px 0 0; font-size: 0.92rem; color: #4b5563; }
+    .catalog-grid.is-hidden { display: none; }
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    .school-card { border: 1px solid #e5e7eb; border-radius: 12px; padding: 18px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
+    .card-top { display: flex; justify-content: space-between; font-size: 0.85rem; }
+    .district { color: #2563eb; font-weight: 600; }
+    .price { font-weight: 700; }
+    .school-card h2 { font-size: 1.15rem; margin: 0; }
+    .address { font-size: 0.9rem; color: #4b5563; margin: 0; }
+    .card-meta { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
+    .badge { font-size: 0.78rem; background: #dbeafe; color: #1e40af; padding: 3px 8px; border-radius: 999px; }
+    .web-link { font-size: 0.88rem; color: #2563eb; text-decoration: none; font-weight: 500; }
+    @media (max-width: 780px) { .main-nav { flex-wrap: wrap; justify-content: flex-start; } }
+  </style>
+</Layout>
