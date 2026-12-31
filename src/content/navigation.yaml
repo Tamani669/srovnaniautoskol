@@ -1,0 +1,13 @@
+items:
+  - label: Home
+    href: /
+  - label: Najít autoškolu
+    href: /katalog
+  - label: Praktické tipy
+    href: /prakticke-tipy
+  - label: Diskuze
+    href: /diskuze
+  - label: Online přihláška
+    href: /prihlaska
+  - label: Zápisky z autoškoly
+    href: /zapisky-z-autoskoly
