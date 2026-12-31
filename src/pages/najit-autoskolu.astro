@@ -50,18 +50,12 @@ if (fs.existsSync(navPath)) {
   const titleMatch = navText.match(/^siteTitle:\s*(.+)$/m);
   if (titleMatch) siteTitle = titleMatch[1].trim().replace(/^['"]|['"]$/g, '');
 
-  const navBlockMatch = navText.match(/^items:\s*\n([\s\S]*?)(?=^\S|\Z)/m);
-  const navSource = navBlockMatch ? navBlockMatch[1] : navText;
-  const itemBlocks = navSource.split(/\n(?=\s*-\s*label:)/);
-  for (const block of itemBlocks) {
-    const labelMatch = block.match(/-\s*label:\s*(.+)/);
-    const hrefMatch = block.match(/\bhref:\s*(.+)/);
-    if (labelMatch && hrefMatch) {
-      navItems.push({
-        label: labelMatch[1].trim().replace(/^['"]|['"]$/g, ''),
-        href: hrefMatch[1].trim().replace(/^['"]|['"]$/g, ''),
-      });
-    }
+  const itemMatches = navText.matchAll(/-\s*label:\s*(.+)\s*\r?\n\s*href:\s*(.+)/g);
+  for (const m of itemMatches) {
+    navItems.push({
+      label: m[1].trim().replace(/^['"]|['"]$/g, ''),
+      href: m[2].trim().replace(/^['"]|['"]$/g, ''),
+    });
   }
 }
 
