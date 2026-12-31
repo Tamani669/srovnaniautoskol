@@ -60,7 +60,11 @@ if (fs.existsSync(navPath)) {
 }
 
 const autoskolyDir = path.join(contentDir, 'autoskoly');
-type AutoskolaItem = Record<string, string> & {
+type AutoskolaItem = {
+  nazev?: string;
+  mestskaCast?: string;
+  adresa?: string;
+  splatky?: string;
   priceNum: number | null;
   safeWeb: string;
   searchKey: string;
