@@ -201,6 +201,10 @@ const subtitle =
       text-decoration: underline;
       text-underline-offset: 3px;
     }
+    .mobile-menu,
+    .mobile-menu[open] {
+      display: none !important;
+    }
     .mobile-menu-btn {
       list-style: none;
       cursor: pointer;
@@ -332,8 +336,10 @@ const subtitle =
       .desktop-nav {
         display: none;
       }
-      .mobile-menu {
-        display: block;
+      .mobile-menu,
+      .mobile-menu[open] {
+        display: block !important;
+        margin-bottom: 12px;
       }
     }
   </style>
