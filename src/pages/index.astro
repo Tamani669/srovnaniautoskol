@@ -207,18 +207,21 @@ const cleanSubtitle =
   </script>
 
   <style>
-    :global(body) {
-      margin: 0;
-      background: #ffffff;
-      color: #1f2937;
-      font-family: system-ui, -apple-system, sans-serif;
+    :global(main),
+    :global(.container),
+    :global([class*="layout"]) {
+      max-width: 100% !important;
+      width: 100% !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
     }
     .page-wrapper {
       width: 100%;
-      max-width: 1280px;
+      max-width: 1440px;
       margin: 0 auto;
-      padding: 0 32px 72px;
+      padding: 0 40px 72px;
       box-sizing: border-box;
+    }
     }
     .site-header {
       border-bottom: 1px solid #e5e7eb;
