@@ -44,7 +44,7 @@ const contentDir = path.join(process.cwd(), 'src', 'content');
 
 let siteTitle = 'Srovnání autoškol';
 let navItems: { label: string; href: string }[] = [];
-const navPath = path.join(contentDir, '/najit-autoskolu');
+const navPath = path.join(contentDir, 'navigation.yaml');
 if (fs.existsSync(navPath)) {
   const navText = fs.readFileSync(navPath, 'utf-8');
   const titleMatch = navText.match(/^siteTitle:\s*(.+)$/m);
