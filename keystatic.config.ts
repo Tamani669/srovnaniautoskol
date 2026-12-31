@@ -64,6 +64,8 @@ export default config({
           }
         ),
       },
+    }),
+  },
   collections: {
     autoskoly: collection({
       label: 'Autoškoly (katalog)',
