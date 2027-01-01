@@ -1,0 +1,42 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+export const prerender = true;
+---
+
+<Layout title="Diskuze · Srovnání autoškol">
+  <div class="page-wrapper">
+    <section class="page-head">
+      <h1>Diskuze</h1>
+      <p>Prostor pro sdílení zkušeností s autoškolami a instruktory v Praze.</p>
+    </section>
+
+    <section class="content-box">
+      <p>Tuto sekci právě připravuji. Zatím se můžeš podívat do katalogu nebo na zápisky z autoškoly.</p>
+    </section>
+  </div>
+
+  <style>
+    .page-wrapper {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 56px;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #1f2937;
+    }
+    .page-head h1 {
+      font-size: 2.1rem;
+      margin: 0 0 8px;
+      color: #111827;
+    }
+    .page-head p {
+      margin: 0 0 24px;
+      color: #4b5563;
+    }
+    .content-box {
+      max-width: 820px;
+      line-height: 1.65;
+      color: #374151;
+    }
+  </style>
+</Layout>
