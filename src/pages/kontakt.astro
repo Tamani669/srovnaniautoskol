@@ -6,10 +6,11 @@ export const prerender = true;
 
 <Layout title="Kontakt · Srovnání autoškol">
   <div class="page-wrapper">
-   <section class="page-head">
+    <section class="page-head">
       <h1>Kontakt</h1>
-      <p class="direct-contact">
-        Lucie Šimáčková · <a href="mailto:info@srovnaniautoskol.cz">info@srovnaniautoskol.cz</a>
+      <p class="contact-line">
+        Lucie Šimáčková<br />
+        info@srovnaniautoskol.cz
       </p>
     </section>
 
@@ -21,17 +22,12 @@ export const prerender = true;
 
       <h2>Online přihlášky</h2>
       <p>
-      Nabízíme možnost aktivovat online přihlášky. Pokud o ně budete mít zájem, tak mě kontaktujte a domluvíme se na případné spolupráci
+        Nabízíme možnost aktivovat online přihlášky. Pokud o ně budete mít zájem, tak mě kontaktujte a domluvíme se na případné spolupráci.
       </p>
 
       <h2>Vaše zkušenosti</h2>
       <p>
         Máte osobní zkušenost s konkrétní pražskou autoškolou, tip na dobrého instruktora, nebo chcete sdílet svůj příběh z autoškoly s ostatními? Budu moc ráda za zpětnou vazbu a vaše příběhy, které bych s vaším svolením ráda přidala do Zápisků z autoškoly s vaším jménem nebo bez.
-      </p>
-
-      <h2>Přímý kontakt</h2>
-      <p>
-        E-mail: <a href="mailto:info@srovnaniautoskol.cz">info@srovnaniautoskol.cz</a>
       </p>
     </section>
   </div>
@@ -49,9 +45,15 @@ export const prerender = true;
       margin: 0 0 8px;
       color: #111827;
     }
-    .page-head p {
+    .page-head .contact-line {
       margin: 0 0 24px;
-      color: #4b5563;
+      color: #374151;
+      line-height: 1.65;
+    }
+    .content-box {
+      max-width: 820px;
+      line-height: 1.65;
+      color: #374151;
     }
     .content-box h2 {
       font-size: 1.25rem;
